@@ -103,6 +103,7 @@ Pedidos sem data de entrega real (2.965) são excluídos do cálculo de atraso e
 - A avaliação pertence ao **pedido**, não ao item. Em pedidos com vários itens, não é possível saber qual produto motivou a nota.
 - Podem existir pedidos com mais de uma avaliação e `review_id` repetidos. Verificar antes de definir a PK.
 - Comentários podem conter quebras de linha, o que exige `QuoteStyle.Csv` na importação.
+- Pedidos com mais de uma avaliação (789) são reduzidos a uma linha por pedido, mantendo a pior nota. Justificativa: o objetivo da análise é identificar gargalos de satisfação. Limitação: pode superestimar a insatisfação em casos em que o cliente reavaliou positivamente depois
 
 **Decisões de tratamento:** *(preencher na Etapa 3)*
 
