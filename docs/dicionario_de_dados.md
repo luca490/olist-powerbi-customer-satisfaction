@@ -53,7 +53,9 @@
 - Atraso calculado só para pedidos com data real de entrega.
 - Pedidos sem entrega ficam como categoria à parte, nunca como "no prazo".
 - Os 8 inconsistentes são sinalizados e excluídos das métricas de entrega.
-
+- Colunas criadas: `qualidade_entrega` (OK/Inconsistente), `dias_atraso` (dias de calendário entre entrega real e estimada; vazio quando não há entrega ou quando inconsistente), `status_entrega` (No prazo / Atrasado / Sem entrega).
+- Datas comparadas com `Date.From` para ignorar o horário.
+- Valores extremos de `dias_atraso` (-147 a 188) mantidos; análise com faixas e mediana.
 ---
 
 ### 3.2 order_items
