@@ -43,9 +43,16 @@
 | order_delivered_customer_date | Data/Hora | Momento da entrega real ao cliente |
 | order_estimated_delivery_date | Data/Hora | Data estimada de entrega informada ao cliente |
 
-**Observações:** colunas de data de aprovação e entrega podem ser vazias dependendo do status.
-Pedidos sem data de entrega real (2.965) são excluídos do cálculo de atraso e exibidos como categoria à parte. Os 8 pedidos 'delivered' sem data de entrega são sinalizados como inconsistência e excluídos das métricas de entrega.
-**Decisões de tratamento:** Em order_delivered_customer_date, os 2.965 pedidos sem data de entrega vêm como texto vazio, não como null. Distribuição por status: shipped (1.107), canceled (619), unavailable (609), invoiced (314), processing (301), delivered (8), created (5), approved (2). Os 8 pedidos 'delivered' sem data são inconsistência de dado.
+**Observações:**
+- 99.441 pedidos, `order_id` único.
+- 2.965 pedidos sem `order_delivered_customer_date`, que no CSV vêm como texto vazio, não como null.
+  Por status: shipped (1.107), canceled (619), unavailable (609), invoiced (314), processing (301), delivered (8), created (5), approved (2).
+- Os 8 pedidos "delivered" sem data de entrega são inconsistência de dado.
+
+**Decisões de tratamento:**
+- Atraso calculado só para pedidos com data real de entrega.
+- Pedidos sem entrega ficam como categoria à parte, nunca como "no prazo".
+- Os 8 inconsistentes são sinalizados e excluídos das métricas de entrega.
 
 ---
 
@@ -63,7 +70,7 @@ Pedidos sem data de entrega real (2.965) são excluídos do cálculo de atraso e
 | price | Decimal | Preço do item |
 | freight_value | Decimal | Frete do item (rateado quando o pedido tem vários itens) |
 
-**Observações:** um pedido com 3 unidades do mesmo produto gera 3 linhas. Essa tabela é a ponte entre pedidos, produtos e vendedores.
+**Observações:** 112.650 linhas para 98.666 pedidos distintos (9.803 pedidos têm mais de um item). 775 pedidos de `orders` não têm nenhum item.
 **Decisões de tratamento:** *(preencher na Etapa 3)*
 
 ---
@@ -80,7 +87,7 @@ Pedidos sem data de entrega real (2.965) são excluídos do cálculo de atraso e
 | payment_installments | Número inteiro | Quantidade de parcelas |
 | payment_value | Decimal | Valor pago nesse registro |
 
-**Observações:** um pedido pode ter vários pagamentos (ex.: cartão + voucher). Somar `payment_value` depois de juntar com `order_items` infla o valor.
+**Observações:** 103.886 linhas para 99.440 pedidos distintos (2.961 com mais de um pagamento). 1 pedido de `orders` não tem pagamento.
 **Decisões de tratamento:** *(preencher na Etapa 3)*
 
 ---
@@ -99,13 +106,13 @@ Pedidos sem data de entrega real (2.965) são excluídos do cálculo de atraso e
 | review_creation_date | Data | Data em que a pesquisa de satisfação foi enviada |
 | review_answer_timestamp | Data/Hora | Momento em que o cliente respondeu |
 
-**Observações:**
-- A avaliação pertence ao **pedido**, não ao item. Em pedidos com vários itens, não é possível saber qual produto motivou a nota.
-- Podem existir pedidos com mais de uma avaliação e `review_id` repetidos. Verificar antes de definir a PK.
-- Comentários podem conter quebras de linha, o que exige `QuoteStyle.Csv` na importação.
-- Pedidos com mais de uma avaliação (789) são reduzidos a uma linha por pedido, mantendo a pior nota. Justificativa: o objetivo da análise é identificar gargalos de satisfação. Limitação: pode superestimar a insatisfação em casos em que o cliente reavaliou positivamente depois
+**Observações:** 99.224 linhas para 98.410 pedidos distintos. 789 pedidos têm mais de uma avaliação; 1.031 pedidos não têm avaliação.
 
-**Decisões de tratamento:** *(preencher na Etapa 3)*
+**Decisões de tratamento:**
+- Uma linha por pedido, mantendo a pior nota.
+- Justificativa: o objetivo é identificar gargalos de satisfação.
+- Limitação: pode superestimar a insatisfação quando o cliente reavaliou positivamente depois (impacto de ~0,8% dos pedidos avaliados).
+- Pendente: testar se o ranking de categorias muda ao usar a avaliação mais recente.
 
 ---
 
@@ -121,7 +128,7 @@ Pedidos sem data de entrega real (2.965) são excluídos do cálculo de atraso e
 | customer_city | Texto | Cidade |
 | customer_state | Texto | Estado (sigla) |
 
-**Observações:** para contar **clientes** de verdade, use `customer_unique_id`. Contar `customer_id` equivale a contar pedidos. O CEP deve ser tratado como **texto** para não perder zeros à esquerda.
+**Observações:** 99.441 `customer_id` para 96.096 `customer_unique_id`. Contagens de clientes devem usar `customer_unique_id`.
 **Decisões de tratamento:** *(preencher na Etapa 3)*
 
 ---
@@ -196,22 +203,36 @@ Pedidos sem data de entrega real (2.965) são excluídos do cálculo de atraso e
 
 ## 4. Relacionamentos
 
-| De (lado N) | Para (lado 1) | Chave | Cardinalidade |
+| De | Para | Chave | Cardinalidade |
 |---|---|---|---|
-| orders | customers | customer_id | N:1 |
+| orders | customers | customer_id | 1:1 nos dados (customer_id é único nas duas tabelas) |
 | order_items | orders | order_id | N:1 |
 | order_items | products | product_id | N:1 |
 | order_items | sellers | seller_id | N:1 |
 | order_payments | orders | order_id | N:1 |
 | order_reviews | orders | order_id | N:1 |
 | products | product_category_name_translation | product_category_name | N:1 |
+| geolocation | (nenhuma) | - | Fora do modelo (ver seção 5) |
+
+Observação: a recorrência de clientes está em `customer_unique_id`, não em `customer_id`.
 
 ---
 
-## 5. Limitações conhecidas dos dados
+## 5. Escopo do modelo
 
-1. A nota de avaliação pertence ao pedido, não ao item ou ao vendedor.
-2. Um pedido pode ter vários itens, pagamentos e (potencialmente) avaliações. Juntar tudo sem cuidado multiplica linhas e infla métricas.
-3. `customer_id` não identifica uma pessoa. Para análises de recorrência use `customer_unique_id`.
-4. O dataset é uma amostra anonimizada de 2016 a 2018, sem dados de custo ou margem.
-5. customer_id identifica um cadastro por pedido. Contagens de clientes devem usar customer_unique_id (96.096 pessoas distintas para 99.441 pedidos)
+Pergunta central: quais categorias e vendedores concentram avaliações baixas, e quanto disso é explicado por atraso na entrega?
+
+**Incluídas:** orders, order_reviews, order_items, products, product_category_name_translation, sellers, customers.
+**Fora do escopo:** order_payments (não contribui para a pergunta central; possível análise futura) e geolocation (relação N:N por CEP; análise regional feita por estado via customer_state).
+
+Caminho da avaliação até a categoria:
+order_reviews → orders → order_items → products → product_category_name_translation
+
+## 6. Limitações conhecidas dos dados
+
+1. A nota de avaliação pertence ao pedido, não ao item ou ao vendedor. Em pedidos com itens de vários vendedores ou categorias, a nota vale para todos eles.
+2. Há viés de resposta: 1.031 pedidos nunca foram avaliados.
+3. Cerca de 97% dos cadastros são de compradores de pedido único, então a análise é feita por pedido, categoria, vendedor e região, e não por jornada do cliente.
+4. Entre os pedidos sem entrega, 1.107 estão como "shipped", e os dados não permitem distinguir se estavam em trânsito ou foram extraviados.
+5. Há 8 pedidos "delivered" sem data de entrega.
+6. O dataset é uma amostra anonimizada de 2016 a 2018, sem dados de custo ou margem.
