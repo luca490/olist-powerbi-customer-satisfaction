@@ -48,6 +48,9 @@
 - 2.965 pedidos sem `order_delivered_customer_date`, que no CSV vêm como texto vazio, não como null.
   Por status: shipped (1.107), canceled (619), unavailable (609), invoiced (314), processing (301), delivered (8), created (5), approved (2).
 - Os 8 pedidos "delivered" sem data de entrega são inconsistência de dado.
+- `dias_atraso` varia de -147 a 188. Extremos verificados e mantidos: +188 (prazo normal de 20 dias, entrega em 208, atraso real) e -147 (estimativa de ~150 dias, entrega em 3, estimativa inflada).
+- 345 pedidos entregues com mais de 30 dias de atraso (0,36% dos entregues).
+- A categoria "No prazo" inclui pedidos entregues muito antes da data estimada; análises usam faixas de dias e mediana.
 
 **Decisões de tratamento:**
 - Atraso calculado só para pedidos com data real de entrega.
