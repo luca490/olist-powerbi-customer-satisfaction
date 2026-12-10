@@ -44,7 +44,8 @@
 | order_estimated_delivery_date | Data/Hora | Data estimada de entrega informada ao cliente |
 
 **Observações:** colunas de data de aprovação e entrega podem ser vazias dependendo do status.
-**Decisões de tratamento:** *(preencher na Etapa 3)*
+Pedidos sem data de entrega real (2.965) são excluídos do cálculo de atraso e exibidos como categoria à parte. Os 8 pedidos 'delivered' sem data de entrega são sinalizados como inconsistência e excluídos das métricas de entrega.
+**Decisões de tratamento:** Em order_delivered_customer_date, os 2.965 pedidos sem data de entrega vêm como texto vazio, não como null. Distribuição por status: shipped (1.107), canceled (619), unavailable (609), invoiced (314), processing (301), delivered (8), created (5), approved (2). Os 8 pedidos 'delivered' sem data são inconsistência de dado.
 
 ---
 
@@ -212,3 +213,4 @@
 2. Um pedido pode ter vários itens, pagamentos e (potencialmente) avaliações. Juntar tudo sem cuidado multiplica linhas e infla métricas.
 3. `customer_id` não identifica uma pessoa. Para análises de recorrência use `customer_unique_id`.
 4. O dataset é uma amostra anonimizada de 2016 a 2018, sem dados de custo ou margem.
+5. customer_id identifica um cadastro por pedido. Contagens de clientes devem usar customer_unique_id (96.096 pessoas distintas para 99.441 pedidos)
