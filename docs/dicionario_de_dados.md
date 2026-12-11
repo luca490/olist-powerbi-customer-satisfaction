@@ -88,7 +88,11 @@
 - 775 pedidos de `orders` não têm nenhum item (hipótese a testar: cancelados ou indisponíveis).
 - É a tabela-ponte do modelo: carrega `product_id` e `seller_id`, que ligam o pedido à categoria e ao vendedor.
 
-**Decisões de tratamento:** *(preencher na Etapa 3)*
+**Decisões de tratamento:** **Decisões de tratamento:**
+- Tipos definidos: `order_item_id` (inteiro), `shipping_limit_date` (Data/Hora), `price` e `freight_value` (Decimal Fixo).
+- `price` e `freight_value` convertidos com localidade Inglês (EUA), porque os CSVs usam ponto como separador decimal. Com a localidade pt-BR, os valores ficavam multiplicados por 100 (preço máximo de 673.500 em vez de 6.735), sem gerar erro.
+- Verificação: `price` entre 0,85 e 6.735,00; `freight_value` entre 0 e 409,68 (frete 0 = frete grátis).
+- Chave composta `order_id` + `order_item_id` validada como única: remover duplicatas manteve as 112.650 linhas.
 
 ---
 
@@ -287,3 +291,4 @@ A tabela `order_items` é a ponte: só ela carrega `product_id` e `seller_id`.
 - Na exploração de `order_reviews`, as estatísticas das colunas `order_id` e `review_id` foram lidas com os rótulos trocados, o que gerou contagens erradas (789 pedidos com mais de uma avaliação e 1.031 sem avaliação). A mesclagem com `orders` (98.673 de 99.441 pedidos correspondidos) validou a coluna correta, e as contagens foram corrigidas para 547 e 768.
 - Inicialmente `review_id` foi tratado como chave primária. Os dados mostraram que ele se repete (98.410 distintos em 99.224 linhas), então a chave passou a ser `order_id` após o agrupamento.
 - A cardinalidade entre `orders` e `customers` foi corrigida de N:1 para 1:1, pois `customer_id` é único nas duas tabelas.
+- Detectado erro silencioso de localidade na importação de valores monetários: nenhum erro foi sinalizado, mas os valores apareciam 100 vezes maiores. Corrigido com a localidade em Inglês (EUA) e validado por mínimo e máximo plausíveis.
