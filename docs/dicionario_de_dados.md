@@ -167,8 +167,15 @@ Colunas da tabela tratada: `order_id`, `nota_pior` (inteiro) e `qtd_avaliacoes` 
 | customer_city | Texto | Cidade |
 | customer_state | Texto | Estado (sigla) |
 
-**Observações:** 99.441 `customer_id` para 96.096 `customer_unique_id`. Contagens de clientes devem usar `customer_unique_id`.
-**Decisões de tratamento:** *(preencher na Etapa 3)*
+**Observações:**
+- 99.441 linhas; `customer_id` único. 96.096 `customer_unique_id` distintos: 93.099 pessoas (96,9%) aparecem uma vez e 2.997 (3,1%) têm mais de um cadastro (6.342 cadastros no total).
+- 27 estados distintos, todos com sigla de 2 letras.
+- 4.119 cidades distintas, de preenchimento livre; não foi feita revisão completa da grafia.
+
+**Decisões de tratamento:**
+- Todas as colunas como Texto (CEP como texto para preservar zeros à esquerda).
+- `customer_city` e `customer_state` com espaços e caracteres invisíveis removidos; `customer_state` em maiúsculas.
+- Contagens de clientes usam `customer_unique_id`. A região é analisada por `customer_state`; `customer_city` não entra na análise.
 
 ---
 
@@ -212,8 +219,16 @@ Colunas da tabela tratada: `order_id`, `nota_pior` (inteiro) e `qtd_avaliacoes` 
 | seller_city | Texto | Cidade |
 | seller_state | Texto | Estado (sigla) |
 
-**Observações:** a grafia de cidades pode ter inconsistências (acentos, maiúsculas, erros de digitação).
-**Decisões de tratamento:** *(preencher na Etapa 3)*
+**Observações:**
+- 3.095 vendedores, `seller_id` único.
+- Vendedores em 23 estados (5 estados com um único vendedor).
+- 611 cidades distintas, 342 delas com um único vendedor.
+- `seller_city` é de preenchimento livre e tem inconsistências: cidade e sigla do estado no mesmo campo (ex.: "brasilia df") e valores com números. Remover espaços e padronizar a caixa não alterou a contagem de distintos (611), então o problema é de conteúdo e não de formatação.
+
+**Decisões de tratamento:**
+- Todas as colunas como Texto (CEP como texto para preservar zeros à esquerda).
+- `seller_city` e `seller_state` com espaços e caracteres invisíveis removidos; `seller_state` em maiúsculas.
+- Grafias de `seller_city` não corrigidas: o campo não entra na análise. A região do vendedor é analisada por `seller_state`.
 
 ---
 
@@ -289,7 +304,7 @@ A tabela `order_items` é a ponte: só ela carrega `product_id` e `seller_id`.
 
 1. A nota de avaliação pertence ao pedido, não ao item ou ao vendedor. Em pedidos com itens de vários vendedores ou categorias, a nota vale para todos eles.
 2. Há viés de resposta: 768 pedidos nunca foram avaliados, e a nota 1 é mais frequente que as notas 2 e 3.
-3. Cerca de 97% dos cadastros são de compradores de pedido único, então a análise é feita por pedido, categoria, vendedor e região, e não por jornada do cliente.
+3. 96,9% dos clientes (93.099 de 96.096) compraram uma única vez, então a análise é feita por pedido, categoria, vendedor e região, e não por jornada do cliente.
 4. Entre os pedidos sem entrega, 1.107 estão como "shipped", e os dados não permitem distinguir se estavam em trânsito ou foram extraviados.
 5. Há 8 pedidos "delivered" sem data de entrega.
 6. Há estimativas de entrega muito folgadas (pedidos entregues semanas antes do prazo), o que pode mascarar o desempenho real de entrega na categoria "No prazo".
@@ -304,3 +319,4 @@ A tabela `order_items` é a ponte: só ela carrega `product_id` e `seller_id`.
 - Inicialmente `review_id` foi tratado como chave primária. Os dados mostraram que ele se repete (98.410 distintos em 99.224 linhas), então a chave passou a ser `order_id` após o agrupamento.
 - A cardinalidade entre `orders` e `customers` foi corrigida de N:1 para 1:1, pois `customer_id` é único nas duas tabelas.
 - Detectado erro silencioso de localidade na importação de valores monetários: nenhum erro foi sinalizado, mas os valores apareciam 100 vezes maiores. Corrigido com a localidade em Inglês (EUA) e validado por mínimo e máximo plausíveis.
+- seller_city tem texto livre inconsistente; decidido não usar o campo como dimensão de análise.
