@@ -188,8 +188,16 @@ Colunas da tabela tratada: `order_id`, `nota_pior` (inteiro) e `qtd_avaliacoes` 
 | product_height_cm | Número inteiro | Altura em cm |
 | product_width_cm | Número inteiro | Largura em cm |
 
-**Observações:** existem produtos sem categoria e sem dimensões. Algumas categorias podem não ter correspondência na tabela de tradução.
-**Decisões de tratamento:** *(preencher na Etapa 3)*
+**Observações:**
+- 32.951 produtos, `product_id` único.
+- 610 produtos (1,9%) sem categoria (texto vazio). 
+- 2 categorias sem tradução (13 produtos): `pc_gamer` (3) e `portateis_cozinha_e_preparadores_de_alimentos` (10).
+- 4 produtos com `product_weight_g` igual a 0; máximo de 40.425 g (plausível).
+
+**Decisões de tratamento:**
+- Criada `categoria_pt`: igual a `product_category_name`, com `sem_categoria` no lugar do texto vazio (610 produtos mantidos nas análises).
+- `product_weight_g` igual a 0 trocado por vazio (dado ausente).
+- Peso e dimensões não entram na pergunta central.
 
 ---
 
@@ -235,8 +243,11 @@ Colunas da tabela tratada: `order_id`, `nota_pior` (inteiro) e `qtd_avaliacoes` 
 | product_category_name | Texto | Nome da categoria em português |
 | product_category_name_english | Texto | Nome da categoria em inglês |
 
-**Observações:** tabela pequena, usada para traduzir a categoria dos produtos.
-**Decisões de tratamento:** *(preencher na Etapa 3)*
+**Observações:** 
+- 71 categorias na origem. A primeira linha do CSV foi lida como dado e o cabeçalho foi promovido no Power Query.
+- Cobre 71 das 73 categorias de `products`; `pc_gamer` e `portateis_cozinha_e_preparadores_de_alimentos` não têm tradução.
+**Decisões de tratamento:** 
+- Cabeçalho promovido; tabela fora do modelo (o dashboard usa `categoria_pt` em português).
 
 ---
 
@@ -262,7 +273,7 @@ Observação: a recorrência de clientes está em `customer_unique_id`, não em 
 Pergunta central: quais categorias e vendedores concentram avaliações baixas, e quanto disso é explicado por atraso na entrega?
 
 **Incluídas:** orders, order_reviews, order_items, products, product_category_name_translation, sellers, customers.
-**Fora do escopo:** order_payments (não contribui para a pergunta central; possível análise futura) e geolocation (relação N:N por CEP; análise regional feita por estado via customer_state).
+**Fora do escopo (consulta mantida, carga desabilitada):** order_payments, geolocation e product_category_name_translation.
 
 Caminho da avaliação até a categoria:
 order_reviews → orders → order_items → products → product_category_name_translation
