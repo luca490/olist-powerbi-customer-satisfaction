@@ -52,6 +52,7 @@
 - Por status, os pedidos sem data de entrega são: shipped (1.107), canceled (619), unavailable (609), invoiced (314), processing (301), delivered (8), created (5) e approved (2).
 - Os 8 pedidos "delivered" sem data de entrega são inconsistência de dado.
 - Os 1.107 pedidos "shipped" sem entrega são ambíguos: os dados não permitem saber se estavam em trânsito na coleta ou foram extraviados.
+- 775 pedidos não têm nenhum item em `order_items`: unavailable (603), canceled (164), created (5), invoiced (2) e shipped (1). Os 772 primeiros são explicados pelo status (pedido que não avançou no fluxo). Os 3 pedidos invoiced/shipped sem item são inconsistência de dado. Nenhum pedido delivered está sem item.
 - `dias_atraso` varia de -147 a 188. Extremos verificados e mantidos:
   - +188: prazo estimado normal (20 dias), entrega em 208 dias; atraso real.
   - -147: estimativa de cerca de 150 dias, entrega em 3 dias; estimativa inflada.
@@ -85,7 +86,7 @@
 
 **Observações:**
 - 112.650 linhas para 98.666 pedidos distintos (9.803 pedidos têm mais de um item).
-- 775 pedidos de `orders` não têm nenhum item (hipótese a testar: cancelados ou indisponíveis).
+- 775 pedidos de `orders` não têm nenhum item (testado por junção anti-esquerda; ver observações de `orders`). Esses pedidos não chegam a nenhuma categoria nem a nenhum vendedor.
 - É a tabela-ponte do modelo: carrega `product_id` e `seller_id`, que ligam o pedido à categoria e ao vendedor.
 
 **Decisões de tratamento:** **Decisões de tratamento:**
