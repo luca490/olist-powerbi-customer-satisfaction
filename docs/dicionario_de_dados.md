@@ -6,7 +6,9 @@
 - **Período:** 2016 a 2018, com pedidos de marketplace no Brasil
 - **Encoding:** UTF-8 (65001) em todos os CSVs
 - **Delimitador:** vírgula
+- **Localidade do arquivo no Power BI:** Inglês (EUA), porque os CSVs usam ponto como separador decimal. Com a localidade pt-BR, valores numéricos ficam multiplicados por 100 sem gerar erro.
 - **Regra de ouro:** os arquivos em `data/raw/` nunca são alterados. Toda transformação é feita no Power Query e fica registrada nas Etapas Aplicadas.
+- **Reprodução:** os CSVs não são versionados (tamanho e licença). Instruções em `data/raw/README.md`.
 
 ---
 
@@ -45,6 +47,7 @@
 | qualidade_entrega | Texto (criada) | `OK` ou `Inconsistente` (pedido "delivered" sem data de entrega) |
 | dias_atraso | Inteiro (criada) | Dias de calendário entre entrega real e estimada. Positivo = atraso, negativo = adiantamento. Vazio quando não há entrega ou quando inconsistente |
 | status_entrega | Texto (criada) | `No prazo`, `Atrasado` ou `Sem entrega` |
+| data_compra | Data (pendente) | Data da compra sem horário, usada na relação com `Calendario` (a criar na Etapa 4) |
 
 **Observações:**
 - 99.441 pedidos, `order_id` único.
@@ -52,7 +55,7 @@
 - Por status, os pedidos sem data de entrega são: shipped (1.107), canceled (619), unavailable (609), invoiced (314), processing (301), delivered (8), created (5) e approved (2).
 - Os 8 pedidos "delivered" sem data de entrega são inconsistência de dado.
 - Os 1.107 pedidos "shipped" sem entrega são ambíguos: os dados não permitem saber se estavam em trânsito na coleta ou foram extraviados.
-- 775 pedidos não têm nenhum item em `order_items`: unavailable (603), canceled (164), created (5), invoiced (2) e shipped (1). Os 772 primeiros são explicados pelo status (pedido que não avançou no fluxo). Os 3 pedidos invoiced/shipped sem item são inconsistência de dado. Nenhum pedido delivered está sem item.
+- 775 pedidos não têm nenhum item em `order_items` (junção anti-esquerda): unavailable (603), canceled (164), created (5), invoiced (2) e shipped (1). Os 772 primeiros são explicados pelo status (pedido que não avançou no fluxo). Os 3 pedidos invoiced/shipped sem item são inconsistência de dado. Nenhum pedido delivered está sem item.
 - `dias_atraso` varia de -147 a 188. Extremos verificados e mantidos:
   - +188: prazo estimado normal (20 dias), entrega em 208 dias; atraso real.
   - -147: estimativa de cerca de 150 dias, entrega em 3 dias; estimativa inflada.
@@ -74,25 +77,25 @@
 **Grain:** um item de um pedido.
 **PK:** `order_id` + `order_item_id` | **FKs:** `order_id` → orders, `product_id` → products, `seller_id` → sellers
 
-| Coluna | Tipo sugerido | Descrição |
+| Coluna | Tipo | Descrição |
 |---|---|---|
 | order_id | Texto | Pedido ao qual o item pertence |
 | order_item_id | Número inteiro | Número sequencial do item dentro do pedido (1, 2, 3...) |
 | product_id | Texto | Produto comprado |
 | seller_id | Texto | Vendedor responsável pelo item |
 | shipping_limit_date | Data/Hora | Prazo limite para o vendedor despachar ao transportador |
-| price | Decimal | Preço do item |
-| freight_value | Decimal | Frete do item (rateado quando o pedido tem vários itens) |
+| price | Decimal fixo | Preço do item |
+| freight_value | Decimal fixo | Frete do item (rateado quando o pedido tem vários itens) |
 
 **Observações:**
 - 112.650 linhas para 98.666 pedidos distintos (9.803 pedidos têm mais de um item).
-- 775 pedidos de `orders` não têm nenhum item (testado por junção anti-esquerda; ver observações de `orders`). Esses pedidos não chegam a nenhuma categoria nem a nenhum vendedor.
+- 775 pedidos de `orders` não têm nenhum item (ver observações de `orders`). Esses pedidos não chegam a nenhuma categoria nem a nenhum vendedor.
 - É a tabela-ponte do modelo: carrega `product_id` e `seller_id`, que ligam o pedido à categoria e ao vendedor.
+- Verificação dos valores monetários: `price` entre 0,85 e 6.735,00; `freight_value` entre 0 e 409,68 (frete 0 = frete grátis).
 
-**Decisões de tratamento:** **Decisões de tratamento:**
-- Tipos definidos: `order_item_id` (inteiro), `shipping_limit_date` (Data/Hora), `price` e `freight_value` (Decimal Fixo).
+**Decisões de tratamento:**
+- Tipos definidos: `order_item_id` (inteiro), `shipping_limit_date` (Data/Hora), `price` e `freight_value` (Decimal fixo).
 - `price` e `freight_value` convertidos com localidade Inglês (EUA), porque os CSVs usam ponto como separador decimal. Com a localidade pt-BR, os valores ficavam multiplicados por 100 (preço máximo de 673.500 em vez de 6.735), sem gerar erro.
-- Verificação: `price` entre 0,85 e 6.735,00; `freight_value` entre 0 e 409,68 (frete 0 = frete grátis).
 - Chave composta `order_id` + `order_item_id` validada como única: remover duplicatas manteve as 112.650 linhas.
 
 ---
@@ -112,9 +115,9 @@
 **Observações:**
 - 103.886 linhas para 99.440 pedidos distintos (2.961 com mais de um pagamento).
 - 1 pedido de `orders` não tem pagamento.
-- Fora do escopo da pergunta central; documentada para possível análise futura.
+- Somar `payment_value` depois de juntar com `order_items` infla o valor (um pedido com 3 itens e 2 pagamentos viraria 6 linhas).
 
-**Decisões de tratamento:** *(fora do escopo, sem tratamento por enquanto)*
+**Decisões de tratamento:** fora do escopo da pergunta central. Consulta mantida no Power Query com carga desabilitada, para possível análise futura.
 
 ---
 
@@ -149,7 +152,7 @@ Colunas da tabela tratada: `order_id`, `nota_pior` (inteiro) e `qtd_avaliacoes` 
 - `nota_pior` = mínimo de `review_score`. `qtd_avaliacoes` = número de avaliações do pedido.
 - Justificativa do mínimo: o objetivo é localizar insatisfação. A média diluiria o sinal (notas 5 e 1 virariam 3) e geraria uma nota que ninguém deu.
 - Comentários e datas de avaliação descartados no agrupamento.
-- Distribuição de `nota_pior` (98.673 pedidos): 5 (56.955), 4 (19.047), 1 (11.393), 3 (8.138), 2 (3.140).
+- Distribuição de `nota_pior` (98.673 pedidos): 5 (56.955), 4 (19.047), 1 (11.393), 3 (8.138), 2 (3.140). Nota média geral: 4,08.
 - Limitação: o mínimo pode superestimar a insatisfação quando o cliente reavaliou positivamente depois (até 547 pedidos, 0,55% dos avaliados).
 - Pendente: testar a sensibilidade da conclusão comparando pior nota e avaliação mais recente.
 
@@ -159,12 +162,12 @@ Colunas da tabela tratada: `order_id`, `nota_pior` (inteiro) e `qtd_avaliacoes` 
 **Grain:** um cadastro de cliente associado a um pedido.
 **PK:** `customer_id`
 
-| Coluna | Tipo sugerido | Descrição |
+| Coluna | Tipo | Descrição |
 |---|---|---|
 | customer_id | Texto | Identificador usado para ligar ao pedido (um novo a cada compra) |
 | customer_unique_id | Texto | Identificador real da pessoa, repetido entre pedidos |
 | customer_zip_code_prefix | Texto | Cinco primeiros dígitos do CEP |
-| customer_city | Texto | Cidade |
+| customer_city | Texto | Cidade (preenchimento livre) |
 | customer_state | Texto | Estado (sigla) |
 
 **Observações:**
@@ -183,10 +186,11 @@ Colunas da tabela tratada: `order_id`, `nota_pior` (inteiro) e `qtd_avaliacoes` 
 **Grain:** um produto do catálogo.
 **PK:** `product_id` | **FK (lógica):** `product_category_name` → product_category_name_translation
 
-| Coluna | Tipo sugerido | Descrição |
+| Coluna | Tipo | Descrição |
 |---|---|---|
 | product_id | Texto | Identificador do produto |
-| product_category_name | Texto | Categoria em português |
+| product_category_name | Texto | Categoria em português (texto vazio quando ausente) |
+| categoria_pt | Texto (criada) | Categoria em português, com `sem_categoria` no lugar do vazio |
 | product_name_lenght | Número inteiro | Número de caracteres do nome (a grafia "lenght" é a original do dataset) |
 | product_description_lenght | Número inteiro | Número de caracteres da descrição |
 | product_photos_qty | Número inteiro | Quantidade de fotos no anúncio |
@@ -197,14 +201,15 @@ Colunas da tabela tratada: `order_id`, `nota_pior` (inteiro) e `qtd_avaliacoes` 
 
 **Observações:**
 - 32.951 produtos, `product_id` único.
-- 610 produtos (1,9%) sem categoria (texto vazio). 
-- 2 categorias sem tradução (13 produtos): `pc_gamer` (3) e `portateis_cozinha_e_preparadores_de_alimentos` (10).
+- 610 produtos (1,9%) sem categoria. O ausente vem como texto vazio e não como null; as estatísticas de "Vazio" mostravam 0, e a contagem correta estava em "Cadeia de caracteres vazia".
+- 73 categorias reais. 2 delas não têm tradução (13 produtos): `pc_gamer` (3) e `portateis_cozinha_e_preparadores_de_alimentos` (10).
 - 4 produtos com `product_weight_g` igual a 0; máximo de 40.425 g (plausível).
 
 **Decisões de tratamento:**
-- Criada `categoria_pt`: igual a `product_category_name`, com `sem_categoria` no lugar do texto vazio (610 produtos mantidos nas análises).
-- `product_weight_g` igual a 0 trocado por vazio (dado ausente).
+- Criada `categoria_pt`: igual a `product_category_name`, com `sem_categoria` no lugar do texto vazio (610 produtos mantidos nas análises). Resultado: 74 valores distintos.
+- `product_weight_g` igual a 0 trocado por vazio (dado ausente). Após a troca: 6 vazios (4 tratados + 2 ausentes na origem) e mínimo de 2 g.
 - Peso e dimensões não entram na pergunta central.
+- O dashboard usa as categorias em português; a tabela de tradução fica fora do modelo.
 
 ---
 
@@ -212,16 +217,16 @@ Colunas da tabela tratada: `order_id`, `nota_pior` (inteiro) e `qtd_avaliacoes` 
 **Grain:** um vendedor.
 **PK:** `seller_id`
 
-| Coluna | Tipo sugerido | Descrição |
+| Coluna | Tipo | Descrição |
 |---|---|---|
 | seller_id | Texto | Identificador do vendedor |
 | seller_zip_code_prefix | Texto | Cinco primeiros dígitos do CEP |
-| seller_city | Texto | Cidade |
+| seller_city | Texto | Cidade (preenchimento livre) |
 | seller_state | Texto | Estado (sigla) |
 
 **Observações:**
 - 3.095 vendedores, `seller_id` único.
-- Vendedores em 23 estados (5 estados com um único vendedor).
+- Vendedores em 23 estados (5 estados com um único vendedor), todos com sigla de 2 letras.
 - 611 cidades distintas, 342 delas com um único vendedor.
 - `seller_city` é de preenchimento livre e tem inconsistências: cidade e sigla do estado no mesmo campo (ex.: "brasilia df") e valores com números. Remover espaços e padronizar a caixa não alterou a contagem de distintos (611), então o problema é de conteúdo e não de formatação.
 
@@ -245,7 +250,7 @@ Colunas da tabela tratada: `order_id`, `nota_pior` (inteiro) e `qtd_avaliacoes` 
 | geolocation_state | Texto | Estado (sigla) |
 
 **Observações:** tabela grande, com muitas linhas por CEP. Ligar diretamente a customers ou sellers geraria relação N:N e duplicaria linhas. Só deve entrar no modelo depois de agregada (um ponto por prefixo) e se o projeto precisar de mapa.
-**Decisões de tratamento:** *(fora do escopo do modelo)*
+**Decisões de tratamento:** fora do escopo do modelo. Consulta mantida no Power Query com carga desabilitada (reduz o `.pbix` e evita a relação N:N).
 
 ---
 
@@ -253,35 +258,36 @@ Colunas da tabela tratada: `order_id`, `nota_pior` (inteiro) e `qtd_avaliacoes` 
 **Grain:** uma categoria e sua tradução.
 **PK:** `product_category_name`
 
-| Coluna | Tipo sugerido | Descrição |
+| Coluna | Tipo | Descrição |
 |---|---|---|
 | product_category_name | Texto | Nome da categoria em português |
 | product_category_name_english | Texto | Nome da categoria em inglês |
 
-**Observações:** 
+**Observações:**
 - 71 categorias na origem. A primeira linha do CSV foi lida como dado e o cabeçalho foi promovido no Power Query.
 - Cobre 71 das 73 categorias de `products`; `pc_gamer` e `portateis_cozinha_e_preparadores_de_alimentos` não têm tradução.
-**Decisões de tratamento:** 
-- Cabeçalho promovido; tabela fora do modelo (o dashboard usa `categoria_pt` em português).
+
+**Decisões de tratamento:** cabeçalho promovido. Tabela fora do modelo (o dashboard usa `categoria_pt` em português); consulta mantida com carga desabilitada.
 
 ---
 
 ## 4. Relacionamentos
 
-| De | Para | Chave | Cardinalidade |
-|---|---|---|---|
-| orders | customers | customer_id | 1:1 nos dados (customer_id é único nas duas tabelas) |
-| order_items | orders | order_id | N:1 |
-| order_items | products | product_id | N:1 |
-| order_items | sellers | seller_id | N:1 |
-| order_payments | orders | order_id | N:1 |
-| order_reviews | orders | order_id | 1:1 (após agrupamento por pedido) |
-| products | product_category_name_translation | product_category_name | N:1 |
-| geolocation | (nenhuma) | - | Fora do modelo (ver seção 5) |
+| De | Para | Chave | Cardinalidade | Direção do filtro |
+|---|---|---|---|---|
+| orders | customers | customer_id | 1:1 (customer_id é único nas duas tabelas) | Ambas |
+| order_items | orders | order_id | N:1 | Ambas (ver nota) |
+| order_items | products | product_id | N:1 | Única (de products) |
+| order_items | sellers | seller_id | N:1 | Única (de sellers) |
+| order_reviews | orders | order_id | 1:1 após o tratamento (N:1 na origem) | Ambas |
+| Calendario | orders | Date → data_compra | 1:N (pendente) | Única |
+| order_payments | orders | order_id | N:1 | Fora do modelo |
+| products | product_category_name_translation | product_category_name | N:1 | Fora do modelo |
+| geolocation | (nenhuma) | - | - | Fora do modelo |
 
-Observação: 
-- a recorrência de clientes está em `customer_unique_id`, não em `customer_id`
-- No modelo do Power BI, a relação `order_items` → `orders` usa filtro em ambas as direções, para que o filtro de categoria e de vendedor alcance as avaliações. Alternativa para a Etapa 5: manter filtro único e usar CROSSFILTER em medidas..
+Observações:
+- A recorrência de clientes está em `customer_unique_id`, não em `customer_id`.
+- A relação `order_items` → `orders` usa filtro em ambas as direções para que o filtro de categoria e de vendedor alcance as avaliações. Sem isso, a média de nota repete o mesmo valor em todas as categorias (o filtro não sobe de `order_items` para `orders`). Alternativa para a Etapa 5: manter filtro único e usar `CROSSFILTER` em medidas.
 
 ---
 
@@ -289,11 +295,14 @@ Observação:
 
 Pergunta central: quais categorias e vendedores concentram avaliações baixas, e quanto disso é explicado por atraso na entrega?
 
-**Incluídas:** orders, order_reviews, order_items, products, product_category_name_translation, sellers, customers.
-**Fora do escopo (consulta mantida, carga desabilitada):** order_payments, geolocation e product_category_name_translation.
+**Incluídas no modelo:** orders, order_reviews, order_items, products, sellers, customers e Calendario.
+**Fora do escopo (consulta mantida, carga desabilitada):**
+- order_payments: não contribui para a pergunta central; possível análise futura.
+- geolocation: relação N:N por CEP; análise regional feita por estado (`customer_state`, `seller_state`).
+- product_category_name_translation: o dashboard usa os nomes em português (`categoria_pt`); 2 categorias não têm tradução.
 
 Caminho da avaliação até a categoria:
-order_reviews → orders → order_items → products → product_category_name_translation
+order_reviews → orders → order_items → products (`categoria_pt`)
 
 Caminho da avaliação até o vendedor:
 order_reviews → orders → order_items → sellers
@@ -309,9 +318,13 @@ A tabela `order_items` é a ponte: só ela carrega `product_id` e `seller_id`.
 3. 96,9% dos clientes (93.099 de 96.096) compraram uma única vez, então a análise é feita por pedido, categoria, vendedor e região, e não por jornada do cliente.
 4. Entre os pedidos sem entrega, 1.107 estão como "shipped", e os dados não permitem distinguir se estavam em trânsito ou foram extraviados.
 5. Há 8 pedidos "delivered" sem data de entrega.
-6. Há estimativas de entrega muito folgadas (pedidos entregues semanas antes do prazo), o que pode mascarar o desempenho real de entrega na categoria "No prazo".
-7. A regra da pior nota pode superestimar a insatisfação em até 547 pedidos (0,55% dos avaliados).
-8. O dataset é uma amostra anonimizada de 2016 a 2018, sem dados de custo ou margem.
+6. 775 pedidos não têm item (772 explicados pelo status) e, por isso, não chegam a nenhuma categoria nem a nenhum vendedor. O total de pedidos do dashboard difere do total das análises por categoria.
+7. Há estimativas de entrega muito folgadas (pedidos entregues semanas antes do prazo), o que pode mascarar o desempenho real de entrega na categoria "No prazo".
+8. A regra da pior nota pode superestimar a insatisfação em até 547 pedidos (0,55% dos avaliados).
+9. `seller_city` e `customer_city` são de preenchimento livre e inconsistentes; a região é analisada por estado.
+10. 610 produtos (1,9%) não têm categoria e aparecem como `sem_categoria`.
+11. Um pedido com itens de mais de uma categoria é contado em cada uma delas, então a soma dos pedidos por categoria é maior que o total de pedidos distintos.
+12. O dataset é uma amostra anonimizada de 2016 a 2018, sem dados de custo ou margem.
 
 ---
 
@@ -320,5 +333,30 @@ A tabela `order_items` é a ponte: só ela carrega `product_id` e `seller_id`.
 - Na exploração de `order_reviews`, as estatísticas das colunas `order_id` e `review_id` foram lidas com os rótulos trocados, o que gerou contagens erradas (789 pedidos com mais de uma avaliação e 1.031 sem avaliação). A mesclagem com `orders` (98.673 de 99.441 pedidos correspondidos) validou a coluna correta, e as contagens foram corrigidas para 547 e 768.
 - Inicialmente `review_id` foi tratado como chave primária. Os dados mostraram que ele se repete (98.410 distintos em 99.224 linhas), então a chave passou a ser `order_id` após o agrupamento.
 - A cardinalidade entre `orders` e `customers` foi corrigida de N:1 para 1:1, pois `customer_id` é único nas duas tabelas.
-- Detectado erro silencioso de localidade na importação de valores monetários: nenhum erro foi sinalizado, mas os valores apareciam 100 vezes maiores. Corrigido com a localidade em Inglês (EUA) e validado por mínimo e máximo plausíveis.
-- seller_city tem texto livre inconsistente; decidido não usar o campo como dimensão de análise.
+- Detectado erro silencioso de localidade na importação de valores monetários: nenhum erro foi sinalizado (Erro = 0), mas os valores apareciam 100 vezes maiores. Corrigido com a localidade em Inglês (EUA) e validado por mínimo e máximo plausíveis.
+- Em `products`, o ausente de `product_category_name` vem como texto vazio; a estatística "Vazio" mostrava 0 e a correta estava em "Cadeia de caracteres vazia" (610).
+- Na tabela de tradução, o cabeçalho foi lido como dado (72 linhas em vez de 71) e foi promovido.
+- Os caminhos das fontes apontavam para uma pasta antiga e foram atualizados para `data/raw/`.
+
+---
+
+## 8. Regras de análise
+
+**Volume mínimo para ranking**
+- Categorias só entram em rankings com pelo menos 100 pedidos avaliados.
+- Margem de erro aproximada da média (desvio-padrão das notas ≈ 1,35): ±0,26 com 100 pedidos, ±0,08 com 1.000 e ±0,94 com 8.
+
+**Resultados preliminares (nota média por categoria, mínimo de 100 pedidos; média geral 4,08)**
+- Menores médias: moveis_escritorio (3,61; 1.263 pedidos), fashion_roupa_masculina (3,70; 111), audio (3,83; 347), construcao_ferramentas_seguranca (3,85; 166) e casa_conforto (3,86; 395).
+- Maiores médias: livros_interesse_geral (4,46; 503), livros_tecnicos (4,40; 257), alimentos_bebidas (4,38; 226), malas_acessorios (4,33; 1.030) e alimentos (4,28; 445).
+- Destaque por volume: cama_mesa_banho (3,96) tem a maior base (9.313 pedidos). `sem_categoria` tem 3,91 com 1.439 pedidos.
+
+**Decisões de modelagem e análise**
+- Pedidos com itens de várias categorias entram em cada uma delas, e a nota vale para todas.
+- Filtro em ambas as direções em `order_items` → `orders` (ver seção 4).
+- A nota média sozinha esconde volume. As medidas da Etapa 5 incluem quantidade e percentual de pedidos com nota baixa.
+
+**Pendências**
+- Definição de "nota baixa" (1 e 2, ou até 3).
+- Criar `data_compra` em `orders` e a tabela `Calendario`, marcada como tabela de datas, relacionada a `orders[data_compra]`.
+- Teste de sensibilidade: ranking de categorias com a pior nota versus a avaliação mais recente, e apenas com pedidos de categoria única.
