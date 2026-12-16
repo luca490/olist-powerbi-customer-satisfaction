@@ -47,7 +47,7 @@
 | qualidade_entrega | Texto (criada) | `OK` ou `Inconsistente` (pedido "delivered" sem data de entrega) |
 | dias_atraso | Inteiro (criada) | Dias de calendário entre entrega real e estimada. Positivo = atraso, negativo = adiantamento. Vazio quando não há entrega ou quando inconsistente |
 | status_entrega | Texto (criada) | `No prazo`, `Atrasado` ou `Sem entrega` |
-| data_compra | Data (pendente) | Data da compra sem horário, usada na relação com `Calendario` (a criar na Etapa 4) |
+| data_compra | Data (criada) | Data da compra sem horário, usada na relação com `Calendario` |
 
 **Observações:**
 - 99.441 pedidos, `order_id` único.
@@ -280,7 +280,7 @@ Colunas da tabela tratada: `order_id`, `nota_pior` (inteiro) e `qtd_avaliacoes` 
 | order_items | products | product_id | N:1 | Única (de products) |
 | order_items | sellers | seller_id | N:1 | Única (de sellers) |
 | order_reviews | orders | order_id | 1:1 após o tratamento (N:1 na origem) | Ambas |
-| Calendario | orders | Date → data_compra | 1:N (pendente) | Única |
+| Calendario | orders | Date → data_compra | 1:N | Única |
 | order_payments | orders | order_id | N:1 | Fora do modelo |
 | products | product_category_name_translation | product_category_name | N:1 | Fora do modelo |
 | geolocation | (nenhuma) | - | - | Fora do modelo |
@@ -337,6 +337,7 @@ A tabela `order_items` é a ponte: só ela carrega `product_id` e `seller_id`.
 - Em `products`, o ausente de `product_category_name` vem como texto vazio; a estatística "Vazio" mostrava 0 e a correta estava em "Cadeia de caracteres vazia" (610).
 - Na tabela de tradução, o cabeçalho foi lido como dado (72 linhas em vez de 71) e foi promovido.
 - Os caminhos das fontes apontavam para uma pasta antiga e foram atualizados para `data/raw/`.
+- A coluna `data_compra` foi criada com tipo texto, e a tabela `Calendario` falhou com "a data de início não pode ser posterior à data de término". Com o tipo corrigido para Data, o `MIN` e o `MAX` funcionaram.
 
 ---
 
@@ -352,8 +353,9 @@ A tabela `order_items` é a ponte: só ela carrega `product_id` e `seller_id`.
 - Destaque por volume: cama_mesa_banho (3,96) tem a maior base (9.313 pedidos). `sem_categoria` tem 3,91 com 1.439 pedidos.
 
 **Decisões de modelagem e análise**
-- Pedidos com itens de várias categorias entram em cada uma delas, e a nota vale para todas.
-- Filtro em ambas as direções em `order_items` → `orders` (ver seção 4).
+- Nota baixa = 1 ou 2 (14,7% dos pedidos avaliados). A nota 3 é tratada como neutra, pois fica cerca de um ponto abaixo da média geral (4,08).
+- `Calendario` criada a partir de `orders[data_compra]` (1 linha por dia, 1.096 linhas de 2016 a 2018), marcada como tabela de datas e relacionada a `orders` (1:N, filtro único). A coluna `data_compra` existe porque o timestamp tem horário e não casaria com datas à meia-noite.
+- Validação: a contagem distinta de `order_id` por ano soma 99.441.
 - A nota média sozinha esconde volume. As medidas da Etapa 5 incluem quantidade e percentual de pedidos com nota baixa.
 
 **Pendências**
