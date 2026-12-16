@@ -275,11 +275,13 @@ Colunas da tabela tratada: `order_id`, `nota_pior` (inteiro) e `qtd_avaliacoes` 
 | order_items | products | product_id | N:1 |
 | order_items | sellers | seller_id | N:1 |
 | order_payments | orders | order_id | N:1 |
-| order_reviews | orders | order_id | 1:1 após o tratamento (N:1 na origem) |
+| order_reviews | orders | order_id | 1:1 (após agrupamento por pedido) |
 | products | product_category_name_translation | product_category_name | N:1 |
 | geolocation | (nenhuma) | - | Fora do modelo (ver seção 5) |
 
-Observação: a recorrência de clientes está em `customer_unique_id`, não em `customer_id`.
+Observação: 
+- a recorrência de clientes está em `customer_unique_id`, não em `customer_id`
+- No modelo do Power BI, a relação `order_items` → `orders` usa filtro em ambas as direções, para que o filtro de categoria e de vendedor alcance as avaliações. Alternativa para a Etapa 5: manter filtro único e usar CROSSFILTER em medidas..
 
 ---
 
