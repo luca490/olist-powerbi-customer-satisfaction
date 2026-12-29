@@ -362,3 +362,14 @@ A tabela `order_items` é a ponte: só ela carrega `product_id` e `seller_id`.
 - Definição de "nota baixa" (1 e 2, ou até 3).
 - Criar `data_compra` em `orders` e a tabela `Calendario`, marcada como tabela de datas, relacionada a `orders[data_compra]`.
 - Teste de sensibilidade: ranking de categorias com a pior nota versus a avaliação mais recente, e apenas com pedidos de categoria única.
+---
+
+## 9. Achados da Etapa 5 (preliminares)
+
+- Pedidos atrasados têm taxa de nota baixa de 62,5%, contra 9,3% nos pedidos no prazo (diferença de 53 pontos percentuais; cerca de 6,7 vezes mais).
+- 27,4% das notas baixas estão em pedidos atrasados, que são cerca de 6,5% dos pedidos avaliados. Ainda assim, 72,6% das notas baixas vêm de outras situações.
+- Pelo cálculo de excesso, o atraso responde por cerca de ___% das notas baixas (sob a hipótese de que, sem atraso, valeria a taxa dos pontuais).
+- 756 pedidos avaliados não chegam a nenhuma categoria (sem item), com 79,5% de nota baixa (601 pedidos). Em geral são pedidos cancelados ou indisponíveis.
+- A coluna `orders[tem_item]` foi criada para separar esses pedidos. A referência de nota baixa por categoria considera só pedidos com item (14,2%).
+- `moveis_escritorio` tem taxa de nota baixa de 22,8% e cerca de 102 pedidos de nota baixa acima do esperado.
+- Limitação: taxa maior nos atrasados é uma associação e não prova que o atraso causa a nota baixa.
