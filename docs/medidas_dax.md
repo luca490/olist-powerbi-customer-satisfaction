@@ -83,3 +83,4 @@ Conferência por categoria: `moveis_escritorio` com 1.263 pedidos avaliados, not
 - O total do excesso na tabela não é a soma das linhas: um pedido com itens de várias categorias aparece em cada uma, mas conta uma vez no total.
 - Pedidos com itens de várias categorias entram em cada categoria; a nota vale para todas.
 - A taxa de nota baixa maior nos atrasados é uma associação. Não prova causa: produto, região e tipo de vendedor também podem influenciar.
+

@@ -373,3 +373,6 @@ A tabela `order_items` é a ponte: só ela carrega `product_id` e `seller_id`.
 - A coluna `orders[tem_item]` foi criada para separar esses pedidos. A referência de nota baixa por categoria considera só pedidos com item (14,2%).
 - `moveis_escritorio` tem taxa de nota baixa de 22,8% e cerca de 102 pedidos de nota baixa acima do esperado.
 - Limitação: taxa maior nos atrasados é uma associação e não prova que o atraso causa a nota baixa.
+- Pedidos por número de categorias: 0 (775, sem item), 1 (97.880), 2 (768) e 3 (18). Só 786 pedidos (0,8%) misturam categorias.
+- Teste da categoria única: o ranking de taxa de nota baixa não muda (diferença de até 1 ponto percentual). fashion_roupa_masculina (26,1%), moveis_escritorio (22,8%), audio (21,9%), construcao_ferramentas_seguranca (20,5%) e telefonia_fixa (18,7%) lideram.
+- Confiança: fashion_roupa_masculina tem 111 pedidos (margem de cerca de ±8 pontos percentuais); moveis_escritorio tem 1.263 (cerca de ±2,3), sendo o resultado mais confiável.
